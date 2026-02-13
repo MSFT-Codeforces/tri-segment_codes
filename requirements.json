@@ -1,0 +1,14 @@
+{
+  "original": "https://www.codeforces.com/problemset/problem/1895/C",
+  "title": "Tri-Segment Codes",
+  "tags": [
+    "Arrays and Lists",
+    "Divide and Conquer",
+    "Algorithm Complexity and Big O Notation"
+  ],
+  "model_breaking": true,
+  "time": 4,
+  "space": 32,
+  "new_colab_link": "https://colab.research.google.com/drive/1Q2F-A62yoRw1yTnM2KYZV6EccoP69BVq",
+  "github_link": "https://github.com/MSFT-Codeforces/tri-segment_codes"
+}

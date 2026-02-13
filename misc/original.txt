@@ -1,0 +1,145 @@
+**Problem Statement**
+A *ticket* is a non-empty string of digits from `1` to `9`.
+
+A ticket is called *lucky* if:
+
+- its length is even;
+- the sum of digits in its first half equals the sum of digits in its second half.
+
+You are given `n` ticket pieces `s1, s2, ..., sn`. Count the number of ordered pairs `(i, j)` (`1 ≤ i, j ≤ n`) such that the concatenation `si + sj` is a lucky ticket.  
+Note that pairs with `i = j` are also allowed.
+
+Here `+` means concatenation. For example, if `si = "13"` and `sj = "37"`, then `si + sj = "1337"`.
+
+**Input Format**
+- The first line contains an integer `n` (`1 ≤ n ≤ 2 · 10^5`) — the number of ticket pieces.
+- The second line contains `n` non-empty strings `s1, s2, ..., sn`, each:
+  - consists only of digits from `1` to `9`,
+  - has length at most `5`.
+
+**Output Format**
+Print one integer — the number of pairs `(i, j)` such that `si + sj` is a lucky ticket.
+
+**Examples**
+Input:
+```
+10
+5 93746 59 3746 593 746 5937 46 59374 6
+```
+Output:
+```
+20
+```
+
+Input:
+```
+5
+2 22 222 2222 22222
+```
+Output:
+```
+13
+```
+
+Input:
+```
+3
+1 1 1
+```
+Output:
+```
+9
+```
+
+**Editorial**
+A direct check of all pairs is `O(n^2)` and is too slow.
+
+Key observation: each piece has length at most `5`, so `si + sj` has length at most `10`. Therefore we only need to consider total lengths
+`L ∈ {2, 4, 6, 8, 10}`.
+
+Fix an even total length `L` and let `mid = L / 2`. For any string `t`, define:
+
+```
+calc(mid, t) = (sum of digits of t with index < mid) - (sum of digits of t with index ≥ mid),
+```
+
+where indices are taken from the start of `t` (0-based). If `|t| < mid`, then all its digits are counted in the first sum.
+
+Now consider a concatenation `A + B` of total length `L`.
+
+- The contribution of the left part `A` to `(sum of first half) - (sum of second half)` is exactly `calc(mid, A)`.
+- The right part `B` is aligned to the end of the ticket, not the start. If we reverse `B`, then splitting at `mid` in the reversed string matches splitting at `mid` from the end in the original string. One can check that the contribution of `B` to the same difference equals `-calc(mid, reverse(B))`.
+
+So for `A + B` we have:
+```
+(sum first half) - (sum second half) = calc(mid, A) - calc(mid, reverse(B)).
+```
+The ticket is lucky iff this value is `0`, i.e.
+```
+calc(mid, A) = calc(mid, reverse(B)).
+```
+
+Algorithm for a fixed `L`:
+1. For every piece `B`, compute `valR = calc(mid, reverse(B))` and count how many times each value occurs for each length of `B`.
+   Let `cnt[len][val]` be this count.
+2. For every piece `A`, compute `valL = calc(mid, A)`. The needed length of `B` is `need = L - |A|`.
+   Add `cnt[need][valL]` to the answer.
+
+This counts ordered pairs `(i, j)`, including `i = j`.
+
+Complexity: there are only 5 possible values of `L`, and each string has length ≤ 5, so the total time is `O(n)` up to a small constant.
+
+**Code**
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+using ll = long long;
+
+static int calc(int mid, const string& s) {
+    int res = 0;
+    for (int i = 0; i < (int)s.size(); i++) {
+        int d = s[i] - '0';
+        if (i < mid) res += d;
+        else res -= d;
+    }
+    return res;
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin >> n;
+    vector<string> s(n);
+    for (int i = 0; i < n; i++) cin >> s[i];
+
+    ll ans = 0;
+
+    for (int L = 2; L <= 10; L += 2) {
+        int mid = L / 2;
+
+        // cnt[len][value] = how many strings of length len have calc(mid, reverse(str)) == value
+        vector<map<int, int>> cnt(6);
+
+        for (int i = 0; i < n; i++) {
+            string t = s[i];
+            reverse(t.begin(), t.end());
+            cnt[(int)t.size()][calc(mid, t)]++;
+        }
+
+        for (int i = 0; i < n; i++) {
+            int need = L - (int)s[i].size();
+            if (1 <= need && need <= 5) {
+                int v = calc(mid, s[i]);
+                auto it = cnt[need].find(v);
+                if (it != cnt[need].end()) ans += it->second;
+            }
+        }
+    }
+
+    cout << ans << "\n";
+    return 0;
+}
+```

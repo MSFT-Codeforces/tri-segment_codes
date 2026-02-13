@@ -1,0 +1,399 @@
+## Problem: Tri-Segment Launch Codes
+
+On a deep-space station, an engineer builds **launch codes** by snapping together **exactly three** digit-tiles in order.
+
+- A **tile** is a non-empty string of digits (`0`–`9`).
+- A **code** is any digit string whose length is divisible by `3`.
+
+A code is called **mission-stable** if:
+
+1. When the code is split into **three consecutive segments of equal length**, the **sum of digits** in each segment is the same;
+2. The **middle segment**, read as a base-10 integer (**leading zeros allowed**), is **divisible by 7**.
+
+You are given `n` tiles `t1, t2, …, tn` (`1 ≤ n ≤ 2·10^5`), each of length at most `5`.  
+Count the number of **ordered triples** `(i, j, k)` (`1 ≤ i, j, k ≤ n`, indices may repeat) such that the concatenated code
+
+`ti + tj + tk`
+
+is mission-stable.
+
+Output the answer **modulo 998244353**.
+
+---
+
+### Input Format
+- First line: integer `n`
+- Second line: `n` digit strings `t1 … tn` (separated by spaces)
+
+### Output Format
+- One integer: the number of ordered triples producing a mission-stable code, modulo `998244353`.
+
+---
+
+### Sample Tests
+
+#### Sample 1
+Input
+```
+3
+0 7 00
+```
+Output
+```
+2
+```
+
+#### Sample 2
+Input
+```
+2
+07 70
+```
+Output
+```
+8
+```
+
+#### Sample 3
+Input
+```
+5
+0 00 000 0000 00000
+```
+Output
+```
+41
+```
+
+---
+
+## Editorial
+
+Let the chosen triple form the final string `S = A + B + C` where `A=ti`, `B=tj`, `C=tk`.
+
+### 1) Only tiny total lengths are possible
+Each tile has length `1..5`, so `|S| ≤ 15`. Also `|S|` must be divisible by `3`, hence:
+\[
+|S| \in \{3,6,9,12,15\}.
+\]
+Let `L = |S|` and `m = L/3` be the segment length (`m ≤ 5`).
+
+For each fixed `L`, only length triples `(a,b,c)` with `1 ≤ a,b,c ≤ 5` and `a+b+c=L` matter. Across all `L` there are only **41** such patterns.
+
+For a fixed pattern `(a,b,c)`, the placement is forced:
+- `A` occupies positions `[0, a)`
+- `B` occupies positions `[a, a+b)`
+- `C` occupies positions `[a+b, L)`
+
+So we can precompute what a tile of a given length contributes when placed at a given starting position.
+
+---
+
+### 2) Equal digit-sums across thirds → a 2D “imbalance” must be zero
+For a tile placed inside a length-`L` code, its digits may fall into one, two, or three segments. Let:
+- `x1` = sum of its digits landing in segment 1
+- `x2` = sum of its digits landing in segment 2
+- `x3` = sum of its digits landing in segment 3
+
+Define a 2D vector:
+- `d1 = x1 - x2`
+- `d2 = x2 - x3`
+
+If we sum these vectors over `A,B,C`, then:
+- segment sums are equal **iff** total `(d1,d2) = (0,0)`.
+
+Each `xi` is at most `45`, so `d1,d2 ∈ [-45,45]`, only `91×91 = 8281` possible vectors.
+
+---
+
+### 3) Middle segment divisible by 7 via a roots-of-unity filter
+Let `r` be the contribution of a tile to the numeric value of the **middle segment modulo 7** (only digits that land in the middle segment contribute, each with its positional `10^p` weight mod 7).
+
+For the concatenation:
+\[
+r_A + r_B + r_C \equiv 0 \pmod 7
+\]
+is required.
+
+We work modulo `MOD = 998244353`, where `7 | (MOD-1)`, so a primitive 7th root of unity `ω` exists. Use:
+\[
+[ s \equiv 0 \!\!\!\pmod 7 ] = \frac{1}{7}\sum_{t=0}^{6} \omega^{t s}
+\]
+inside the finite field.
+
+So we compute for each `t=0..6` a weighted count where each tile-placement is multiplied by `ω^{t r}`. Averaging over `t` filters exactly remainder `0`.
+
+---
+
+### 4) For fixed `(L,a,b,c)` and fixed `t`, reduce to one convolution
+For a fixed pattern, we need:
+- `(dA + dB + dC) = (0,0)`
+- weighted by `ω^{t(rA+rB+rC)}`.
+
+Let
+- `WA[v] = Σ_r countA[v,r] · ω^{t r}`
+(similarly `WB`, `WC`), where `v` is the imbalance vector.
+
+Then:
+- the number of `(A,B)` pairs producing imbalance `v` is the convolution `WA * WB`,
+- then we match with `C` at imbalance `-v`.
+
+#### Turning 2D convolution into 1D NTT
+We shift `d1,d2` by `+45` so each lies in `[0..90]`. To avoid carries when adding coordinates, encode:
+\[
+\text{idx} = i + 256 \cdot j
+\]
+where `i,j` are the shifted coordinates. Since sums go up to `180` and `256 > 180`, this encoding makes 2D addition correspond to 1D index addition without interference.
+
+The maximum index stays below `65536`, so we can use one NTT of size `65536`.
+
+Total NTTs: `41 patterns × 7 t-values = 287` convolutions (feasible).
+
+---
+
+## Reference Implementation (C++17)
+
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+static const int MOD = 998244353;
+static const int PRIMITIVE_ROOT = 3;
+
+static inline int addmod(int a, int b){ a += b; if(a >= MOD) a -= MOD; return a; }
+static inline int submod(int a, int b){ a -= b; if(a < 0) a += MOD; return a; }
+static inline int mulmod(long long a, long long b){ return int((a * b) % MOD); }
+
+static long long mod_pow(long long a, long long e) {
+    long long r = 1 % MOD;
+    a %= MOD;
+    while (e > 0) {
+        if (e & 1) r = (r * a) % MOD;
+        a = (a * a) % MOD;
+        e >>= 1;
+    }
+    return r;
+}
+
+// Fixed-size NTT for N = 65536
+struct NTT {
+    static const int N = 1 << 16;
+    vector<int> rev, roots, iroots;
+    int invN;
+
+    NTT() {
+        rev.assign(N, 0);
+        int lg = 16;
+        for (int i = 1; i < N; i++) {
+            rev[i] = (rev[i >> 1] >> 1) | ((i & 1) << (lg - 1));
+        }
+
+        long long w = mod_pow(PRIMITIVE_ROOT, (MOD - 1) / N);
+        long long iw = mod_pow(w, MOD - 2);
+
+        roots.assign(N, 1);
+        iroots.assign(N, 1);
+        for (int i = 1; i < N; i++) {
+            roots[i] = mulmod(roots[i - 1], w);
+            iroots[i] = mulmod(iroots[i - 1], iw);
+        }
+        invN = int(mod_pow(N, MOD - 2));
+    }
+
+    void ntt(vector<int>& a, bool invert) const {
+        for (int i = 0; i < N; i++) {
+            int j = rev[i];
+            if (i < j) swap(a[i], a[j]);
+        }
+        for (int len = 2; len <= N; len <<= 1) {
+            int half = len >> 1;
+            int step = N / len;
+            for (int i = 0; i < N; i += len) {
+                for (int j = 0; j < half; j++) {
+                    int w = invert ? iroots[j * step] : roots[j * step];
+                    int u = a[i + j];
+                    int v = mulmod(a[i + j + half], w);
+                    a[i + j] = addmod(u, v);
+                    a[i + j + half] = submod(u, v);
+                }
+            }
+        }
+        if (invert) {
+            for (int &x : a) x = mulmod(x, invN);
+        }
+    }
+
+    // In-place: a becomes convolution(a,b). Both must be size N.
+    void convolution(vector<int>& a, vector<int>& b) const {
+        ntt(a, false);
+        ntt(b, false);
+        for (int i = 0; i < N; i++) a[i] = mulmod(a[i], b[i]);
+        ntt(a, true);
+    }
+};
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin >> n;
+    vector<string> tiles(n);
+    for (int i = 0; i < n; i++) cin >> tiles[i];
+
+    // imbalance components in [-45,45]
+    static const int SHIFT = 45;
+    static const int D = 91;
+    static const int CELL = D * D;     // 8281
+    static const int BASE = 256;       // > 180 to avoid carry between coordinates
+    static const int N = 1 << 16;      // 65536 for NTT
+
+    // Enumerate valid (a,b,c) patterns for each total L
+    vector<array<int,3>> patterns[16];
+    for (int L : {3, 6, 9, 12, 15}) {
+        for (int a = 1; a <= 5; a++) for (int b = 1; b <= 5; b++) {
+            int c = L - a - b;
+            if (1 <= c && c <= 5) patterns[L].push_back({a,b,c});
+        }
+    }
+
+    // Root-of-unity filter for mod 7
+    int omega = int(mod_pow(PRIMITIVE_ROOT, (MOD - 1) / 7)); // primitive 7th root
+    int inv7  = int(mod_pow(7, MOD - 2));
+    int wpow[7][7];
+    for (int t = 0; t < 7; t++)
+        for (int r = 0; r < 7; r++)
+            wpow[t][r] = int(mod_pow(omega, 1LL * t * r));
+
+    NTT ntt;
+    long long answer = 0;
+
+    // For each possible total length
+    for (int L : {3, 6, 9, 12, 15}) {
+        int m = L / 3;
+
+        // Middle segment digit weights: digit at middle-position p contributes digit * 10^(m-1-p) mod 7
+        int pow10[5]; pow10[0] = 1 % 7;
+        for (int i = 1; i < 5; i++) pow10[i] = (pow10[i-1] * 10) % 7;
+        int w10[5] = {0,0,0,0,0};
+        for (int p = 0; p < m; p++) w10[p] = pow10[m - 1 - p];
+
+        // cnt[len][pos][ (cell*7 + r) ] = number of tiles of length len which, when placed at pos,
+        // produce imbalance cell and middle-remainder r
+        vector<int> cnt[6][16];
+        long long total[6][16] = {}; // quick zero checks
+
+        for (int len = 1; len <= 5; len++)
+            for (int pos = 0; pos <= 15; pos++)
+                cnt[len][pos].assign(CELL * 7, 0);
+
+        // Build placement statistics for this L
+        for (const string &s : tiles) {
+            int len = (int)s.size();
+            if (len > L) continue;
+
+            for (int pos = 0; pos + len <= L; pos++) {
+                int x1 = 0, x2 = 0, x3 = 0;
+                int rem = 0; // modulo 7 contribution to middle segment number
+
+                for (int i = 0; i < len; i++) {
+                    int dig = s[i] - '0';
+                    int at = pos + i;
+                    if (at < m) x1 += dig;
+                    else if (at < 2*m) {
+                        x2 += dig;
+                        int p2 = at - m; // 0..m-1
+                        rem = (rem + dig * w10[p2]) % 7;
+                    } else {
+                        x3 += dig;
+                    }
+                }
+
+                int d1 = x1 - x2;
+                int d2 = x2 - x3;
+                int ii = d1 + SHIFT; // 0..90
+                int jj = d2 + SHIFT; // 0..90
+                int cell = ii + D * jj;
+                int idx = cell * 7 + rem;
+
+                cnt[len][pos][idx] = addmod(cnt[len][pos][idx], 1);
+                total[len][pos] += 1;
+            }
+        }
+
+        vector<int> A(N), B(N);
+
+        // For each split (a,b,c)
+        for (auto [a,b,c] : patterns[L]) {
+            int posA = 0;
+            int posB = a;
+            int posC = a + b;
+
+            if (total[a][posA] == 0 || total[b][posB] == 0 || total[c][posC] == 0)
+                continue;
+
+            long long sumOverT = 0;
+
+            for (int t = 0; t < 7; t++) {
+                fill(A.begin(), A.end(), 0);
+                fill(B.begin(), B.end(), 0);
+
+                // Build weighted arrays over imbalance vectors
+                for (int cell = 0; cell < CELL; cell++) {
+                    long long wa = 0, wb = 0;
+                    int baseIdx = cell * 7;
+                    for (int r = 0; r < 7; r++) {
+                        wa += 1LL * cnt[a][posA][baseIdx + r] * wpow[t][r];
+                        wb += 1LL * cnt[b][posB][baseIdx + r] * wpow[t][r];
+                    }
+                    int va = int(wa % MOD);
+                    int vb = int(wb % MOD);
+
+                    int ii = cell % D;
+                    int jj = cell / D;
+                    int idx = ii + BASE * jj;
+                    if (va) A[idx] = va;
+                    if (vb) B[idx] = vb;
+                }
+
+                // Convolve A and B: A becomes pair counts by summed imbalance
+                ntt.convolution(A, B);
+
+                // Match with C so total imbalance is zero
+                long long St = 0;
+                for (int cell = 0; cell < CELL; cell++) {
+                    long long wc = 0;
+                    int baseIdx = cell * 7;
+                    for (int r = 0; r < 7; r++) {
+                        wc += 1LL * cnt[c][posC][baseIdx + r] * wpow[t][r];
+                    }
+                    int vc = int(wc % MOD);
+                    if (!vc) continue;
+
+                    int iC = cell % D; // d1+SHIFT
+                    int jC = cell / D; // d2+SHIFT
+
+                    // Need (dA+dB) = -dC.
+                    // In shifted coordinates for sums: targetI = (-dC) + 2*SHIFT = 3*SHIFT - iC
+                    int targetI = 3 * SHIFT - iC;
+                    int targetJ = 3 * SHIFT - jC;
+                    int idxT = targetI + BASE * targetJ;
+
+                    St = (St + 1LL * A[idxT] * vc) % MOD;
+                }
+
+                sumOverT += St;
+                if (sumOverT >= MOD) sumOverT -= MOD;
+            }
+
+            // Average over t (roots-of-unity filter)
+            answer += sumOverT * inv7 % MOD;
+            answer %= MOD;
+        }
+    }
+
+    cout << (answer % MOD) << "\n";
+    return 0;
+}
+```
+

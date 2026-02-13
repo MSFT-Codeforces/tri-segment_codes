@@ -1,0 +1,102 @@
+## Corrected/verified reasoning (with factual fixes)
+
+Overall, the earlier reasoning is sound. The main factual adjustments are:
+
+- **“All-zero tiles ⇒ almost all triples mission-stable”** is only true if the **total length condition** is also always satisfied (e.g., all tiles have the same length so `|S|` is fixed and divisible by 3). With mixed lengths, many triples fail `|S| % 3 == 0` even if digits are all zero.
+- **Overflow note**: concatenation length is at most 15 digits, which **fits in 64-bit signed** (`< 1e15`), but can overflow **32-bit**. The middle segment length `m` is at most 5 digits, so parsing just the middle segment is safe even in 32-bit.
+
+Everything else (especially about boundary-crossing only happening for totals 6/9/12) is correct.
+
+---
+
+## What needs to be tested
+
+A solution must count **ordered** triples with **repetition allowed**, where the concatenation of 3 tiles (lengths 1–5) satisfies constraints based on splitting into three equal-length segments, plus a **mod 7** condition on the middle segment (with leading zeros). Because `|S| ≤ 15`, many tricky cases come from **segment boundaries cutting through tiles** and from correct modular construction of the middle segment.
+
+### 1) Input range boundaries
+
+- **Minimum `n`**: `n = 1`
+  - Only triple is `(1,1,1)`. Catches wrong assumptions about disallowing repetition or treating triples as combinations.
+
+- **Maximum `n`**: `n = 2e5`
+  - Stresses time/memory. Answer scale is up to `n^3`, so requires careful modulo arithmetic and efficient counting.
+
+- **Tile length extremes**
+  - All tiles length **1** and all tiles length **5**.
+  - Total length `|S|` can only be in `{3,6,9,12,15}`; it must be divisible by 3.
+    - `|S| = 3` happens only with `(1,1,1)` lengths ⇒ segmentation aligns with tiles.
+    - `|S| = 15` happens only with `(5,5,5)` lengths ⇒ segmentation aligns with tiles.
+  - These “always aligned” cases are important because some buggy solutions implicitly assume alignment.
+
+- **Digit extremes**
+  - Tiles of all `'0'` digits (segment sums all 0; middle segment value 0 divisible by 7).
+  - Tiles of all `'9'` digits (max digit sums) to catch digit-sum logic errors (e.g., using ASCII codes).
+
+### 2) Structural edge cases
+
+- **All tiles identical**
+  - Validates multiplicity handling and ordered triple counting with repetition.
+  - Good for checking modulo behavior with large counts.
+
+- **Many duplicates with a few unique tiles**
+  - Catches accidental deduplication (using sets instead of counting frequencies).
+
+- **No valid triples**
+  - Ensures output 0 correctly (no accidental baseline counts).
+
+- **Order-sensitive validity**
+  - Construct situations where `(i,j,k)` works but permutations don’t, to catch unordered counting or symmetry assumptions.
+
+- **Leading zeros in the middle segment**
+  - Middle segment divisibility by 7 is unaffected by leading zeros, but implementations may mishandle substring extraction or numeric conversion when zeros are present.
+
+### 3) Stress conditions / worst-case patterns
+
+- **Maximal-validity (huge answer)**
+  - Use inputs where **every triple** is mission-stable, e.g.:
+    - all tiles are `"0"` (length 1), so every concatenation has length 3, equal segment sums, and middle digit 0 divisible by 7.
+    - similarly, all tiles `"00000"` (length 5) gives total length 15 for every triple.
+  - Stresses `n^3` counting under modulo and potential overflow if using 32-bit intermediates.
+
+- **Maximal-diversity**
+  - Large `n` with broad distribution across lengths 1–5 and varied digits.
+  - Stresses bucketing/grouping logic by (length, digit sum, mod-7 residue, prefixes/suffixes).
+
+- **Skewed length distribution**
+  - 99% of tiles of one length, small number of others.
+  - Catches solutions that assume roughly even buckets or do unnecessary work for empty buckets.
+
+- **Worst-case boundary-crossing**
+  - Segment boundary cutting through a tile can only occur when `m ∈ {2,3,4}` (i.e., total lengths `6,9,12`), because:
+    - `m=1` ⇒ total 3 ⇒ must be 1+1+1 (aligned),
+    - `m=5` ⇒ total 15 ⇒ must be 5+5+5 (aligned).
+  - Tests must include triples of lengths that force boundaries:
+    - inside `t_i`, inside `t_j`, inside `t_k`,
+    - exactly at tile boundaries,
+    - and cases where the **middle segment spans two tiles** (`t_i|t_j` boundary or `t_j|t_k` boundary).
+
+### 4) Common implementation mistakes to target
+
+- **Ordered vs unordered**
+  - Ensure cases where only specific orderings satisfy the conditions.
+
+- **Repetition allowed**
+  - Include scenarios where valid triples require using the same index multiple times.
+
+- **Off-by-one in segmentation**
+  - Substring endpoints at `m` and `2m` are classic sources of mistakes.
+
+- **Digit-sum errors with partial tiles**
+  - Precomputing per-tile sums is insufficient when a segment contains only part of a tile; tests must force partial contributions.
+
+- **Modulo 7 construction mistakes**
+  - When the middle segment crosses tile boundaries, correct computation needs proper base-10 composition (powers of 10).
+  - Parsing the middle segment directly is always safe (≤ 5 digits), but if someone incorrectly parses longer strings:
+    - 15 digits fits in 64-bit but can overflow 32-bit.
+
+- **Length filtering**
+  - Many triples have `|S| % 3 != 0`; ensure solutions correctly (and efficiently) skip them.
+
+### 5) Invalid input
+
+Not needed: the statement guarantees digit-only strings, non-empty, and length ≤ 5.

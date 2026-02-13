@@ -1,0 +1,9 @@
+# Metadata
+**Category:** - Coding  
+**Topic:** - Competitive Programming  
+**Subtopic:** - ["Arrays and Lists", "Divide and Conquer", "Algorithm Complexity and Big O Notation"]  
+**Difficulty:** - Hard  
+**Languages:** - C++  
+**Number of Approaches:** - 5, ($O(n^3)$ -> $O(n^2)$ -> $O(n+P\cdot V^2\cdot R^2)$ -> $O(n+P\cdot R\cdot V^2)$ -> $O(n+P\cdot R\cdot N\log N)$)  
+**Number of Chains:** - 7  
+**Model-Breaking:** - True

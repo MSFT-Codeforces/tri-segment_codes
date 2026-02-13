@@ -1,0 +1,184 @@
+**[section_01]**
+Understanding the problem requirements and the exact properties a valid triple must satisfy.
+
+**[atomic_01_01]**
+We are given $n$ digit tiles $t_1,t_2,\dots,t_n$. Each tile is a non-empty string consisting only of digits from `'0'` to `'9'`, and each tile length satisfies $1 \le |t_i| \le 5$.
+
+**[atomic_01_02]**
+We must choose an ordered triple of indices $(i,j,k)$ where $1 \le i,j,k \le n$. Indices may repeat, so $(i,i,i)$ is allowed. The chosen tiles are concatenated in order to form a single string:
+$$
+S = t_i + t_j + t_k.
+$$
+
+**[atomic_01_03]**
+A concatenation $S$ is relevant only if $|S|$ is divisible by $3$. If $|S| = 3m$, then the string is split into three consecutive segments of equal length $m$: the first third, the middle third, and the last third.
+
+**[atomic_01_04]**
+The code is mission-stable only if the sum of digits in each third is the same. Digit sums are computed by interpreting each character as its numeric value (for example, `'7' \to 7$) and summing across the segment.
+
+**[atomic_01_05]**
+Additionally, the middle third is interpreted as a base-10 integer with leading zeros allowed (e.g., `"007"` is interpreted as $7$). This integer must be divisible by $7$. The task is to count all ordered triples $(i,j,k)$ that satisfy both conditions and output the count modulo $998244353$.
+
+---
+
+**[section_02]**
+Enumerating test cases and edge cases that validate the specification (without discussing algorithms).
+
+**[atomic_02_01]**
+Triples that produce $|S| \not\equiv 0 \pmod 3$ are never mission-stable because the split into three equal consecutive segments is impossible. This includes many length combinations, such as $(1,1,2)$ producing total length $4$.
+
+**[atomic_02_02]**
+Leading zeros in the middle segment must not change divisibility behavior. Examples that should be treated correctly include `"0" \equiv 0 \pmod 7$, `"00" \equiv 0 \pmod 7$, and `"07" \equiv 7 \pmod 7$.
+
+**[atomic_02_03]**
+A single tile’s digits may span across segment boundaries depending on its starting position inside the concatenation. Any test suite should include cases where a tile overlaps two segments (and potentially, in general reasoning, overlap patterns that would affect segment sums).
+
+**[atomic_02_04]**
+The smallest possible valid total length is $3$ (segment length $m=1$), and the largest possible total length is $15$ (segment length $m=5$). Both extremes should be tested because the middle segment’s length affects how the base-10 value is interpreted.
+
+**[atomic_02_05]**
+Duplicates in the input matter because we count ordered triples of indices, not distinct strings. If two indices store the same digit string, choosing either index is counted separately.
+
+**[atomic_02_06]**
+All-zero tiles are a stress case: digit sums across segments can easily match, and the middle segment value will often be divisible by $7$. This helps confirm that large combinational counts and modulo arithmetic are handled correctly.
+
+---
+
+**[section_03]**
+Implementing brute force over all triples to confirm the definition, then identifying why it is infeasible.
+
+**[atomic_03_01]**
+A direct approach is to iterate over all ordered triples $(i,j,k)$, build $S=t_i+t_j+t_k$, reject it if $|S|$ is not divisible by $3$, otherwise compute $m=|S|/3$, compute digit sums of the three thirds, and compute the middle third’s value modulo $7$ to test divisibility.
+
+**[atomic_03_02]**
+This method is definition-faithful and easy to validate on tiny inputs. It naturally handles boundary-crossing tiles, leading zeros, and repeated indices because it literally constructs the full concatenation and checks the conditions.
+
+**[atomic_03_03]**
+The obstacle is the number of triples: there are $n^3$ ordered triples. With $n \le 2 \cdot 10^5$, this is $8 \cdot 10^{15}$ iterations, which is impossible even though $|S| \le 15$ makes per-triple checking small.
+
+**[atomic_03_04]**
+Time complexity is $O(n^3 \cdot |S|)$, which is effectively $O(n^3)$. Space complexity is $O(1)$ beyond storing the input, but the runtime makes this approach unusable.
+
+---
+
+**[section_04]**
+Reducing to ordered pairs with precomputed lookups, then observing that $O(n^2)$ is still too slow.
+
+**[atomic_04_01]**
+A common refinement is to iterate over ordered pairs $(i,j)$ and try to count how many $k$ values complete a mission-stable triple, using a precomputed frequency table for tiles that satisfy the “needed” properties.
+
+**[atomic_04_02]**
+A complication is that the mission-stability conditions depend on how digits land in the three thirds, and that depends on the total length $|S|$ and the exact split point positions. Since the split positions depend on $|t_i|+|t_j|+|t_k|$, we cannot define a single universal “needed property” for $t_k$ without also conditioning on the length pattern $(|t_i|,|t_j|,|t_k|)$.
+
+**[atomic_04_03]**
+Even if we split the work by valid length patterns, we still iterate over $n^2$ ordered pairs in the worst case. For $n=2 \cdot 10^5$, $n^2=4 \cdot 10^{10}$, which is far beyond feasible limits.
+
+**[atomic_04_04]**
+This improves over $O(n^3)$ but still fails. Time complexity is $O(n^2 \cdot P)$ where $P$ is a small constant number of length patterns, and space complexity is at least $O(n)$ for frequency data. The quadratic dependence on $n$ remains the blocker.
+
+---
+
+**[section_05]**
+Counting tiles by placement-derived states to avoid iterating over indices, then confronting a quadratic state-combination bottleneck.
+
+**[atomic_05_01]**
+Since each tile has length at most $5$, any concatenation of three tiles has total length $|S| \le 15$. The only valid total lengths are those divisible by $3$, so $|S| \in \{3,6,9,12,15\}$. For each fixed total length $L$, we can enumerate all length triples $(a,b,c)$ with $1 \le a,b,c \le 5$ and $a+b+c=L$. Across all $L$, there are only $41$ such patterns.
+
+**[atomic_05_02]**
+For a fixed $L$ and a fixed pattern $(a,b,c)$, the starting positions of the three tiles inside $S$ are fixed: A starts at $0$, B starts at $a$, C starts at $a+b$. That means each tile’s effect can be analyzed by its (length, starting position) placement, independent of which indices were chosen.
+
+**[atomic_05_03]**
+To express the “equal digit sums in all thirds” constraint, let a placed tile contribute digit sums $(x_1,x_2,x_3)$ to the three thirds. The concatenation has equal third sums iff:
+$$
+(x_{1,A}+x_{1,B}+x_{1,C})=(x_{2,A}+x_{2,B}+x_{2,C})=(x_{3,A}+x_{3,B}+x_{3,C}).
+$$
+This can be rewritten as two equations. Define an imbalance vector for a placed tile:
+$$
+(d_1,d_2) = (x_1-x_2,\ x_2-x_3).
+$$
+Then the concatenation is balanced iff the sum of the three tiles’ imbalance vectors is $(0,0)$.
+
+**[atomic_05_04]**
+Each tile has at most $5$ digits, so each $x_r \le 45$, hence $d_1,d_2 \in [-45,45]$. That gives $D=91$ possible values per coordinate and $V=D^2=8281$ imbalance vectors. Also, the middle-segment divisibility condition can be tracked via a residue $r \in \{0,1,2,3,4,5,6\}$ representing the tile’s contribution to the middle third’s value modulo $7$, based on digit positions.
+
+**[atomic_05_05]**
+This motivates a frequency table per placement: for each placement type (tile length $\ell$ and start position $p$), count how many input tiles yield each pair (imbalance vector $v$, residue $r$). Building these tables depends linearly on $n$ times a small constant number of placements, because $L \le 15$ bounds how many start positions a tile can fit into.
+
+**[atomic_05_06]**
+The bottleneck appears when combining states. For a fixed pattern, a direct combination would iterate over all imbalance vectors for A and B (that is $V^2$ pairs), compute the required imbalance for C, and also satisfy the residue equation $r_A+r_B+r_C \equiv 0 \pmod 7$, which naïvely adds another factor that behaves like $R^2$ with $R=7$.
+
+**[atomic_05_07]**
+So this approach avoids $n^2$ and $n^3$ loops, but replaces them with a large quadratic dependence on the state space. In parameterized form (with $V$ imbalance states and $R$ residues), it behaves like:
+- Time: $O(n \cdot \text{placements} + P \cdot V^2 \cdot R^2)$
+- Space: $O(P \cdot V \cdot R)$ for the tables  
+Even with small constants in this problem, the $V^2$ term is too costly, so we need a better way to combine A and B than explicit pairing.
+
+---
+
+**[section_06]**
+Filtering the modulo-7 condition algebraically to reduce residue-combination cost, then noting the imbalance pairing is still too slow.
+
+**[atomic_06_01]**
+The middle-segment condition is $r_A+r_B+r_C \equiv 0 \pmod 7$. Matching residues by iterating pairs (for example, for each $r_A,r_B$ compute needed $r_C$) introduces a dependence that scales like $R^2$ in a generalized view, and it complicates the combination logic.
+
+**[atomic_06_02]**
+Because the final counting is performed modulo $998244353$ and $7 \mid (998244353-1)$, there exists a primitive $7$th root of unity $\omega$ in this field. We can replace the indicator of “sum of residues is $0$ mod $7$” with:
+$$
+[s \equiv 0 \pmod 7] = \frac{1}{7}\sum_{t=0}^{6}\omega^{ts}.
+$$
+This converts a hard modular constraint into an average of weighted sums.
+
+**[atomic_06_03]**
+For a fixed $t \in \{0,\dots,6\}$, we compress residue information by weighting each residue class $r$ with $\omega^{tr}$. For each imbalance vector $v$, define a weighted count (per placement type):
+$$
+W(v) = \sum_{r=0}^{6}\text{cnt}(v,r)\cdot \omega^{tr}.
+$$
+Then the product of weights across A, B, C automatically accumulates $\omega^{t(r_A+r_B+r_C)}$, and averaging over $t$ extracts exactly the cases where the residue sum is $0$.
+
+**[atomic_06_04]**
+This strictly improves the residue-handling factor in a parameterized complexity sense: the combination no longer needs explicit residue-pair loops (which scale like $R^2$), but instead runs $R$ weighted passes (one per $t$). The combination stage changes from “something like $V^2 \cdot R^2$” to “something like $R \cdot V^2$”.
+
+**[atomic_06_05]**
+However, the dominant cost is still combining imbalance vectors of A and B across all pairs, which remains $V^2$ per $t$. With $V=8281$, this quadratic pairing is still the main reason the approach does not meet performance needs.
+
+**[atomic_06_06]**
+At this stage, the complexity can be summarized as:
+- Time: $O(n \cdot \text{placements} + P \cdot R \cdot V^2)$
+- Space: $O(P \cdot V \cdot R)$  
+We have improved over the previous section by removing an $R$ factor, but we must still remove the $V^2$ dependence to proceed.
+
+---
+
+**[section_07]**
+Computing imbalance pair counts via NTT convolution to replace $V^2$ pairing with $N \log N$ transforms.
+
+**[atomic_07_01]**
+The expensive step is: for each possible summed imbalance $u$, count the number of pairs $(v_A,v_B)$ such that $v_A+v_B=u$. This is exactly the definition of a convolution over the imbalance domain (for each $t$ and each length pattern).
+
+**[atomic_07_02]**
+Imbalance vectors are 2D with coordinates $(d_1,d_2) \in [-45,45]^2$. After shifting by $+45$, coordinates lie in $[0,90]^2$. To perform convolution efficiently, we want to map these 2D coordinates into 1D indices such that component-wise addition corresponds to integer index addition.
+
+**[atomic_07_03]**
+We encode a shifted coordinate $(i,j)$ as:
+$$
+\text{idx} = i + B \cdot j.
+$$
+When adding two shifted coordinates, $i$ and $j$ sums range up to $180$. Choosing $B=256$ ensures $B > 180$, so there is no carry overlap, and:
+$$
+(i_1+Bj_1) + (i_2+Bj_2) = (i_1+i_2) + B(j_1+j_2)
+$$
+uniquely represents the summed 2D coordinate. This makes a 2D convolution reducible to a 1D convolution on the encoded array.
+
+**[atomic_07_04]**
+For each length pattern and each $t \in \{0,\dots,6\}$, we build two 1D arrays representing weighted counts of A and B over encoded imbalance indices. We then compute their convolution using an NTT (Number Theoretic Transform) modulo $998244353$, which supports efficient transforms for power-of-two sizes.
+
+**[atomic_07_05]**
+After convolution, the resulting array provides, for every possible summed imbalance, the weighted number of ordered pairs (A,B) producing that summed imbalance. We then scan C’s imbalance states and, for each C imbalance $v_C$, look up the needed AB-sum imbalance $-v_C$ (handled via shifted-coordinate arithmetic) and accumulate contributions.
+
+**[atomic_07_06]**
+This replaces the $V^2$ pairing with one transform-based multiplication:
+- Per $(\text{pattern},t)$: $O(N \log N)$ for the NTT-based convolution plus $O(V)$ to scan and match C states.
+Here $N$ is the chosen transform size large enough to cover all encoded indices that can appear in sums; in the reference design, a fixed $N=65536$ works comfortably for the maximum index range produced by the encoding.
+
+**[atomic_07_07]**
+Overall, the combination stage changes from $O(P \cdot R \cdot V^2)$ to approximately $O(P \cdot R \cdot (N \log N + V))$, with the placement-table build remaining essentially linear in $n$ times a small constant. This is the key improvement that makes the full computation feasible under the given constraints while still respecting all placement-specific digit-sum and modulo-7 conditions.

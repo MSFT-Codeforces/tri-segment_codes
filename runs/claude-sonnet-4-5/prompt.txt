@@ -1,0 +1,75 @@
+
+You are an expert competitive programmer. 
+You will be provided with a problem statement, first analyze the problem, then provide your solution in C++. 
+Consider edge cases, time complexity, and space complexity. 
+Make sure your solution handles all constraints mentioned in the problem. 
+Your final solution should be a complete, compilable C++ program in a cpp codeblock.
+
+**Tri-Segment Codes**
+
+You are given $n$ digit tiles $t_1,t_2,\dots,t_n$. Each tile is a non-empty string consisting only of digits `'0'`–`'9'`, and has length at most $5$.
+
+A **code** is formed by choosing **exactly three** tiles (indices may repeat) and concatenating them in order:
+$$
+S = t_i + t_j + t_k
+$$
+(where $+$ denotes string concatenation).
+
+A code $S$ is called **mission-stable** if:
+
+1. $|S|$ is divisible by $3$. Let $m = |S|/3$. If we split $S$ into three consecutive segments of length $m$:
+   - $S[1..m]$, $S[m+1..2m]$, $S[2m+1..3m]$  
+   then the **sum of digits** in each segment is the same.
+2. The **middle segment** $S[m+1..2m]$, interpreted as a base-10 integer (leading zeros allowed), is divisible by $7$.
+
+Count the number of **ordered triples** $(i,j,k)$ with $1 \le i,j,k \le n$ such that $t_i + t_j + t_k$ is mission-stable. Since the answer can be large, output it modulo $998244353$.
+
+**Input Format:-**
+
+The first line contains an integer $n$.  
+The second line contains $n$ digit strings $t_1,t_2,\dots,t_n$ separated by spaces.
+
+**Output Format:-**
+
+Output one integer: the number of ordered triples $(i,j,k)$ producing a mission-stable code, modulo $998244353$.
+
+**Constraints:-**
+
+- $1 \le n \le 2 \cdot 10^5$
+- $1 \le |t_i| \le 5$
+- Each $t_i$ consists only of digits `'0'`–`'9'`
+- Indices in the triple $(i,j,k)$ may repeat
+
+**Examples:-**
+ - **Input:**
+```
+3
+0 7 00
+```
+
+ - **Output:**
+```
+2
+```
+
+ - **Input:**
+```
+2
+07 70
+```
+
+ - **Output:**
+```
+8
+```
+
+ - **Input:**
+```
+5
+0 00 000 0000 00000
+```
+
+ - **Output:**
+```
+41
+```
